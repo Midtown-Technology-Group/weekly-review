@@ -130,6 +130,13 @@ template: default  # or path to custom jinja2 template
 
 Generated files: `reviews/weekly/YYYY-W##.md`
 
+The heading and default filename use the requested ISO week. For a custom date
+range, they use the week containing its midpoint (the earlier middle day for
+an even number of days). `--include-last-week` adds seven days to the beginning
+of the range for aggregation and counts, keeping the same heading week and
+filename. For example, on January 1, 2027, both modes generate `2026-W53.md`.
+An invalid week such as `2025-W53` exits with a usage error before writing.
+
 ```markdown
 # Weekly Review — 2026-W16 (Apr 14-20)
 

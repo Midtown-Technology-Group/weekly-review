@@ -205,7 +205,7 @@ class WeeklyReview:
     @property
     def week_string(self) -> str:
         """ISO week string like '2026-W16'."""
-        return f"{self.year}-W{self.week_number:02d}"
+        return f"{self.year:04d}-W{self.week_number:02d}"
 
     @property
     def date_range_string(self) -> str:

@@ -29,6 +29,14 @@ jobs:
         run: |
           mkdir -p build/secret-gate-coverage
           python -m coverage run --rcfile=.coveragerc.secret-gate scripts/test_secret_gate.py -q
+      - name: Measure application and test coverage in an isolated environment
+        run: |
+          python -m venv "$RUNNER_TEMP/weekly-review"
+          source "$RUNNER_TEMP/weekly-review/bin/activate"
+          python -m pip install --only-binary :all: coverage==7.10.7 pytest==9.2.0 .
+          python -m coverage run --rcfile=.coveragerc.secret-gate -m pytest
+      - name: Combine gate and application coverage
+        run: |
           python -m coverage combine --rcfile=.coveragerc.secret-gate
           python -m coverage xml --rcfile=.coveragerc.secret-gate
       - name: Upload exact-run coverage

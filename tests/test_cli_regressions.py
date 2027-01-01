@@ -123,7 +123,8 @@ def test_regenerate_preserves_edited_review(tmp_path: Path, custom_output: bool)
     assert output.read_bytes() == edited
     assert again.exit_code == 1
     assert str(output) in again.output
-    assert "--output" in again.output and "--dry-run" in again.output
+    assert "--output" in again.output
+    assert "--dry-run" in again.output
     assert "Output written" not in again.output
 
     copy = tmp_path / "compare.md"

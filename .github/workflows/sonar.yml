@@ -33,7 +33,9 @@ jobs:
         run: |
           python -m venv "$RUNNER_TEMP/weekly-review"
           source "$RUNNER_TEMP/weekly-review/bin/activate"
-          python -m pip install --only-binary :all: coverage==7.10.7 pytest==9.2.0 .
+          python -m pip install --only-binary :all: --require-hashes -r .github/requirements-coverage.txt
+          python -m pip install --no-index --no-build-isolation --no-deps .
+          python -m pip check
           python -m coverage run --rcfile=.coveragerc.secret-gate -m pytest
       - name: Combine gate and application coverage
         run: |

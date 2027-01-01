@@ -12,7 +12,7 @@ from weekly_review.config import load_config, Config
 from weekly_review.parser import parse_daily_notes, parse_work_contexts
 from weekly_review.extractor import extract_all_content
 from weekly_review.aggregator import create_weekly_review
-from weekly_review.writer import write_weekly_review, generate_weekly_review_content
+from weekly_review.writer import write_weekly_review
 from weekly_review.models import WeeklyReview
 
 
@@ -134,7 +134,7 @@ def generate(
     ),
     output_path: Optional[Path] = typer.Option(
         None, "--output", "-o",
-        help="Custom output path (default: reviews/weekly/YYYY-W##.md)"
+        help="New file to create (default: reviews/weekly/YYYY-W##.md). Fails if it exists."
     ),
     config_path: Optional[Path] = typer.Option(
         None, "--config", "-c",
@@ -203,9 +203,6 @@ def generate(
 
     # Show summary
     console.print()
-    console.print("[bold green][OK] Generated weekly review[/bold green]")
-    console.print()
-
     table = Table(title="Summary", show_header=True)
     table.add_column("Metric", style="cyan")
     table.add_column("Count", justify="right")
@@ -226,14 +223,23 @@ def generate(
     console.print(table)
     console.print()
 
-    # Write output
-    output_file = write_weekly_review(review, config, output_path, dry_run)
-
     if dry_run:
         console.print("[dim]--- Preview (dry run) ---[/dim]")
-        console.print(generate_weekly_review_content(review, config))
+
+    try:
+        output_file = write_weekly_review(review, config, output_path, dry_run)
+    except FileExistsError as exc:
+        typer.echo(
+            f"Already exists: {exc.filename}. Use --output with a new filename "
+            "or --dry-run to preview without writing.",
+            err=True,
+        )
+        raise typer.Exit(code=1) from exc
+
+    if dry_run:
         console.print("[dim]--- End preview ---[/dim]")
     else:
+        console.print("[bold green][OK] Generated weekly review[/bold green]")
         console.print(f"[green]Output written to:[/green] {output_file}")
         console.print()
         console.print("[dim]Next steps:[/dim]")

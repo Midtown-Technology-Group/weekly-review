@@ -8,6 +8,34 @@ import pytest
 from weekly_review.models import Task, TaskStatus, Person, Decision, Meeting, Project
 from weekly_review.aggregator import FuzzyAggregator
 from weekly_review.config import Config
+from weekly_review.parser import WorkContextParser
+
+
+class TestWorkContextParser:
+    """Check direct parsing in addition to CLI date-range discovery."""
+
+    def test_plain_date_still_works(self, tmp_path: Path):
+        """Keep support for callers passing an unprefixed date directly."""
+        page = tmp_path / "2026-01-01.md"
+        page.write_text("## Calendar\n", encoding="utf-8")
+        context = WorkContextParser().parse(page)
+        assert context is not None
+        assert context.date == date(2026, 1, 1)
+
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "other-2026-01-01.md",
+            "work-contextXdailyX2026-01-01.md",
+            "work-context___2026-01-01.md.bak",
+            "work-context___2026-02-30.md",
+        ],
+    )
+    def test_rejects_bad_filenames(self, tmp_path: Path, name: str):
+        """Reject unrelated files and impossible dates even when a date looks plausible."""
+        page = tmp_path / name
+        page.write_text("## Calendar\n", encoding="utf-8")
+        assert WorkContextParser().parse(page) is None
 
 
 class TestTaskNormalization:

@@ -1,5 +1,6 @@
 """CLI for weekly review generator."""
 
+import re
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Optional
@@ -35,12 +36,8 @@ def parse_date_string(date_str: Optional[str]) -> Optional[date]:
 
 
 def get_iso_week_dates(year: int, week: int) -> tuple[date, date]:
-    """Get start and end dates for an ISO week."""
-    # ISO week starts on Monday
-    jan4 = date(year, 1, 4)
-    start = jan4 + timedelta(weeks=week - 1, days=-jan4.weekday())
-    end = start + timedelta(days=6)
-    return start, end
+    """Return the Monday and Sunday of a valid ISO week."""
+    return date.fromisocalendar(year, week, 1), date.fromisocalendar(year, week, 7)
 
 
 def get_current_iso_week() -> tuple[int, int]:
@@ -51,14 +48,28 @@ def get_current_iso_week() -> tuple[int, int]:
 
 
 def parse_week_string(week_str: str) -> tuple[int, int]:
-    """Parse ISO week string like '2026-W16'."""
-    try:
-        parts = week_str.upper().split("-W")
-        year = int(parts[0])
-        week = int(parts[1])
-        return year, week
-    except (IndexError, ValueError) as e:
+    """Validate an ISO week, retaining support for lowercase w and single digits."""
+    match = re.fullmatch(r"([0-9]{4})-[Ww]([0-9]{1,2})", week_str)
+    if not match:
         raise typer.BadParameter(f"Invalid week format: {week_str}. Use YYYY-W## (e.g., 2026-W16)")
+
+    year, week = map(int, match.groups())
+    try:
+        # A full review must be representable through Sunday.
+        date.fromisocalendar(year, week, 7)
+    except (ValueError, OverflowError) as exc:
+        raise typer.BadParameter(f"Invalid ISO week: {week_str}") from exc
+    return year, week
+
+
+def _input_start(start: date, include_last_week: bool) -> date:
+    """Extend the input window without changing the requested review period."""
+    if not include_last_week:
+        return start
+    try:
+        return start - timedelta(weeks=1)
+    except OverflowError as exc:
+        raise typer.BadParameter("Comparison starts before the earliest supported date") from exc
 
 
 def get_date_range(
@@ -68,36 +79,14 @@ def get_date_range(
     include_last_week: bool = False
 ) -> tuple[date, date]:
     """Determine date range from various input options."""
-    if week:
-        year, week_num = parse_week_string(week)
-        week_start, week_end = get_iso_week_dates(year, week_num)
+    if week is not None:
+        start, end = get_iso_week_dates(*parse_week_string(week))
+    elif start_date:
+        start, end = start_date, end_date or start_date + timedelta(days=6)
+    else:
+        start, end = get_iso_week_dates(*get_current_iso_week())
 
-        if include_last_week:
-            # Extend to include previous week
-            week_start = week_start - timedelta(days=7)
-
-        return week_start, week_end
-
-    if start_date and end_date:
-        if include_last_week:
-            start_date = start_date - timedelta(days=7)
-        return start_date, end_date
-
-    if start_date:
-        # Single week from start date
-        end_date = start_date + timedelta(days=6)
-        if include_last_week:
-            start_date = start_date - timedelta(days=7)
-        return start_date, end_date
-
-    # Default to current week
-    year, week_num = get_current_iso_week()
-    week_start, week_end = get_iso_week_dates(year, week_num)
-
-    if include_last_week:
-        week_start = week_start - timedelta(days=7)
-
-    return week_start, week_end
+    return _input_start(start, include_last_week), end
 
 
 def generate_date_range(start: date, end: date) -> list[date]:
@@ -126,7 +115,7 @@ def generate(
     ),
     include_last_week: bool = typer.Option(
         False, "--include-last-week", "-l",
-        help="Include previous week for comparison"
+        help="Include seven earlier days without changing the review week."
     ),
     dry_run: bool = typer.Option(
         False, "--dry-run", "-d",
@@ -150,26 +139,20 @@ def generate(
     start_date_parsed = parse_date_string(start_date)
     end_date_parsed = parse_date_string(end_date)
 
-    # Load configuration
+    # Use the original range's midpoint for the heading and default output path.
+    requested_start, week_end = get_date_range(week, start_date_parsed, end_date_parsed)
+    midpoint = requested_start + (week_end - requested_start) // 2
+    year, week_num, _ = midpoint.isocalendar()
+
+    week_start = _input_start(requested_start, include_last_week)
+    date_range = generate_date_range(week_start, week_end)
+
     if config_path:
         config = Config.from_yaml(config_path.resolve())
     else:
         config = load_config()
 
-    # Determine date range
-    week_start, week_end = get_date_range(week, start_date_parsed, end_date_parsed, include_last_week)
-    date_range = generate_date_range(week_start, week_end)
-
-    # Determine week string for output
-    if week:
-        year, week_num = parse_week_string(week)
-    else:
-        # Use the ISO week of the end date (or middle of range)
-        mid_date = week_start + timedelta(days=(week_end - week_start).days // 2)
-        iso_cal = mid_date.isocalendar()
-        year, week_num = iso_cal.year, iso_cal.week
-
-    week_string = f"{year}-W{week_num:02d}"
+    week_string = f"{year:04d}-W{week_num:02d}"
     date_range_str = f"{week_start.strftime('%b %d')}-{week_end.strftime('%b %d')}"
 
     console.print(f"[bold blue]Weekly Review Generator[/bold blue]")

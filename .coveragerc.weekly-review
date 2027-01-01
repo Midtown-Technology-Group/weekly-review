@@ -1,0 +1,8 @@
+[run]
+branch = True
+relative_files = True
+source = src, tests
+data_file = build/weekly-review-coverage/.coverage
+
+[xml]
+output = build/weekly-review-coverage/coverage.xml

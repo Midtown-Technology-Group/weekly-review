@@ -49,7 +49,7 @@ def get_current_iso_week() -> tuple[int, int]:
 
 def parse_week_string(week_str: str) -> tuple[int, int]:
     """Validate an ISO week, retaining support for lowercase w and single digits."""
-    match = re.fullmatch(r"([0-9]{4})-[Ww]([0-9]{1,2})", week_str)
+    match = re.fullmatch(r"(\d{4})-[Ww](\d{1,2})", week_str, flags=re.ASCII)
     if not match:
         raise typer.BadParameter(f"Invalid week format: {week_str}. Use YYYY-W## (e.g., 2026-W16)")
 

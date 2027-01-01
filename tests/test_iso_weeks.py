@@ -58,7 +58,9 @@ def test_new_year_comparison_preserves_previous_review(
     for text in (preview.output, (reviews / "2026-W53.md").read_text(encoding="utf-8")):
         assert "# Weekly Review — 2026-W53" in text
         assert "| Days with entries | 3/14 |" in text
-        assert "Comparison Monday" in text and "New Year" in text and "Review Sunday" in text
+        assert "Comparison Monday" in text
+        assert "New Year" in text
+        assert "Review Sunday" in text
         assert "Outside" not in text
 
 
@@ -115,6 +117,8 @@ def test_first_iso_week_requires_a_representable_comparison(graph: Path):
         "2026-W54",
         "2025-W53",
         "2026-W01-W02",
+        "２０２６-W53",
+        "2026-W５３",
         "0000-W01",
         "10000-W01",
         "9999-W52",

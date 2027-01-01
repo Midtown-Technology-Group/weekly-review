@@ -29,6 +29,16 @@ jobs:
         run: |
           mkdir -p build/secret-gate-coverage
           python -m coverage run --rcfile=.coveragerc.secret-gate scripts/test_secret_gate.py -q
+      - name: Measure application and test coverage in an isolated environment
+        run: |
+          python -m venv "$RUNNER_TEMP/weekly-review"
+          source "$RUNNER_TEMP/weekly-review/bin/activate"
+          python -m pip install --only-binary :all: --require-hashes -r .github/requirements-coverage.txt
+          python -m pip install --no-index --no-build-isolation --no-deps .
+          python -m pip check
+          python -m coverage run --rcfile=.coveragerc.secret-gate -m pytest
+      - name: Combine gate and application coverage
+        run: |
           python -m coverage combine --rcfile=.coveragerc.secret-gate
           python -m coverage xml --rcfile=.coveragerc.secret-gate
       - name: Upload exact-run coverage
@@ -36,20 +46,6 @@ jobs:
         with:
           name: secret-gate-coverage-${{ github.sha }}
           path: build/secret-gate-coverage/coverage.xml
-          if-no-files-found: error
-      - name: Run weekly review tests with coverage in an isolated environment
-        run: |
-          python -m venv "$RUNNER_TEMP/weekly-review"
-          source "$RUNNER_TEMP/weekly-review/bin/activate"
-          python -m pip install --only-binary :all: -e ".[dev]" coverage==7.10.7
-          mkdir -p build/weekly-review-coverage
-          python -m coverage run --rcfile=.coveragerc.weekly-review -m pytest
-          python -m coverage xml --rcfile=.coveragerc.weekly-review
-      - name: Upload weekly review coverage
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: weekly-review-coverage-${{ github.sha }}
-          path: build/weekly-review-coverage/coverage.xml
           if-no-files-found: error
 
   sonar:
@@ -91,17 +87,6 @@ jobs:
         with:
           name: secret-gate-coverage-${{ github.sha }}
           path: build/secret-gate-coverage
-
-      - name: Download weekly review coverage
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: weekly-review-coverage-${{ github.sha }}
-          path: build/weekly-review-coverage
-
-      - name: Require both coverage reports
-        run: |
-          test -s build/secret-gate-coverage/coverage.xml
-          test -s build/weekly-review-coverage/coverage.xml
 
       - name: Run SonarQube scan
         if: env.SONAR_TOKEN != ''

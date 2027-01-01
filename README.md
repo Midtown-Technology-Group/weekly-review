@@ -4,7 +4,7 @@ Automate your GTD weekly review. Save 30 minutes every Friday.
 
 ## Features
 
-- **Automatic Aggregation**: Pulls from `daily/*.md` and `pages/work-context___*.md`
+- **Automatic Aggregation**: Combines `daily/*.md` with dated pages such as `pages/work-context___2025-12-29.md`
 - **Smart Deduplication**: Fuzzy matching prevents duplicate tasks/people/projects
 - **GTD-Aligned Output**: Clean markdown with completed tasks, decisions, people, meetings
 - **Prioritized Carry-Overs**: Suggests what to carry forward based on age and priority
@@ -68,12 +68,32 @@ weekly-review generate --dry-run
 # Include last week for comparison
 weekly-review generate --include-last-week
 
-# Specify custom output path
-weekly-review generate --output-path reviews/weekly/custom.md
+# Write to a new file
+weekly-review generate --output reviews/weekly/custom.md
 
 # Show config and exit
 weekly-review config
 ```
+
+### Regenerating a review
+
+The generator creates a new file. If the default destination or an explicit
+`--output` file already exists, the CLI exits with code 1 and leaves it intact,
+even if it looks unedited. It does not detect or merge manual edits.
+
+To recover meetings or completed tasks missing from an older review, keep the
+original and run from the graph root with the same configuration and date range.
+Preview first, then choose an unused filename for comparison.
+
+```bash
+weekly-review generate 2026-W01 --dry-run
+weekly-review generate 2026-W01 --output reviews/weekly/2026-W01-new.md
+```
+
+Compare the files and copy the missing items into your edited review. With
+PowerShell, use `-DryRun` and `-OutputPath`. If an older version already overwrote
+manual notes, recover them from file history or a backup. Regeneration can only
+rebuild content from the source pages.
 
 ## Configuration
 
@@ -200,7 +220,12 @@ weekly-review/
 
 ## How It Works
 
-1. **Parser** reads daily notes and work-context files for the specified date range
+1. **Parser** reads daily notes and work-context files for the specified date range.
+   For each date it checks these filenames in order in the work-context directory
+   (`pages` by default) and uses the first readable page.
+   1. `work-context___YYYY-MM-DD.md`
+   2. `work-context.daily.YYYY-MM-DD.md`
+   3. `work-context_YYYY-MM-DD.md`
 2. **Extractor** identifies tasks, decisions, people, meetings, projects
 3. **Aggregator** merges data from both sources with fuzzy deduplication
 4. **Writer** generates markdown using Jinja2 templates

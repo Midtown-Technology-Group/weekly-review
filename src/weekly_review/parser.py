@@ -237,7 +237,9 @@ class DailyNoteParser:
 class WorkContextParser:
     """Parser for work context files from Graph sync."""
 
-    DATE_PATTERN = re.compile(r"^(\d{4})-(\d{2})-(\d{2})")
+    # In discovery order, with the longer underscore prefix first.
+    PREFIXES = ("work-context___", "work-context.daily.", "work-context_")
+    DATE_PATTERN = re.compile(r"(\d{4}-\d{2}-\d{2})\.md")
 
     def parse(self, file_path: Path) -> Optional[WorkContext]:
         """Parse a work context file."""
@@ -277,11 +279,18 @@ class WorkContextParser:
 
     def _extract_date_from_filename(self, filename: str) -> Optional[date]:
         """Extract date from filename like 'work-context___2026-04-22.md'."""
-        match = self.DATE_PATTERN.search(filename)
-        if match:
-            year, month, day = map(int, match.groups())
-            return date(year, month, day)
-        return None
+        for prefix in self.PREFIXES:
+            if filename.startswith(prefix):
+                filename = filename.removeprefix(prefix)
+                break
+
+        match = self.DATE_PATTERN.fullmatch(filename)
+        if not match:
+            return None
+        try:
+            return date.fromisoformat(match.group(1))
+        except ValueError:
+            return None
 
     def _extract_count(self, content: str, label: str) -> int:
         """Extract a count value from summary section."""
@@ -370,15 +379,8 @@ def parse_work_contexts(date_range: list[date], work_context_dir: Path) -> list[
     contexts = []
 
     for ctx_date in date_range:
-        # Try both naming conventions
-        filenames = [
-            f"work-context___{ctx_date}.md",
-            f"work-context.daily.{ctx_date}.md",
-            f"work-context_{ctx_date}.md",
-        ]
-
-        for filename in filenames:
-            file_path = work_context_dir / filename
+        for prefix in parser.PREFIXES:
+            file_path = work_context_dir / f"{prefix}{ctx_date}.md"
             ctx = parser.parse(file_path)
             if ctx:
                 contexts.append(ctx)

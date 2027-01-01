@@ -153,24 +153,20 @@ class WeeklyReviewWriter:
         output_path: Optional[Path] = None,
         dry_run: bool = False
     ) -> Optional[Path]:
-        """Write the weekly review to file or stdout."""
+        """Print a preview or create a new review, raising FileExistsError on collision."""
         content = self.generate(review)
 
         if dry_run:
             print(content)
             return None
 
-        # Determine output path
         if output_path is None:
-            output_dir = self.config.get_output_dir()
-            output_dir.mkdir(parents=True, exist_ok=True)
-            output_path = output_dir / f"{review.week_string}.md"
+            output_path = self.get_default_output_path(review)
 
-        # Ensure directory exists
         output_path.parent.mkdir(parents=True, exist_ok=True)
-
-        # Write file
-        output_path.write_text(content, encoding="utf-8")
+        # Create exclusively so even a file added during generation stays intact.
+        with output_path.open("x", encoding="utf-8") as stream:
+            stream.write(content)
 
         return output_path
 
